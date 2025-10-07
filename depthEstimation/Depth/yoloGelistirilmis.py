@@ -1,0 +1,68 @@
+import cv2
+import numpy as np
+import threading
+from ultralytics import YOLO
+
+# YOLO modelini yükle (Hız için 'yolov8n.pt' veya daha güçlü 'yolov8s.pt' kullanılabilir)
+model = YOLO("yolov8n.pt")
+
+# Telefonun veya bilgisayarın IP Webcam yayın adresini ayarla
+url = "https://10.10.150.69:8080/video"  # Telefonun IP adresini kontrol et
+cap = cv2.VideoCapture(url)
+
+# Kalibrasyon için gerekli parametreler
+FOCAL_LENGTH = 600  # Odak uzunluğu (Kalibrasyon ile değiştirilebilir)
+KNOWN_WIDTH = 8.5  # Örneğin bir kredi kartının genişliği (cm)
+
+# Kameradan sürekli görüntü okumak için iş parçacığı (thread)
+frame = None
+lock = threading.Lock()
+
+
+def read_camera():
+    global frame
+    while True:
+        ret, temp_frame = cap.read()
+        if ret:
+            with lock:
+                frame = temp_frame
+
+
+# Kameradan sürekli görüntü okumak için ayrı bir iş parçacığı başlat
+threading.Thread(target=read_camera, daemon=True).start()
+
+# Ana işleme döngüsü
+while True:
+    with lock:
+        if frame is None:
+            continue
+        img = frame.copy()
+
+    # YOLO nesne tespiti
+    results = model(img)
+
+    # Tespit edilen nesneler üzerinde işlem yap
+    for result in results:
+        for box in result.boxes.xyxy:
+            x1, y1, x2, y2 = map(int, box[:4])  # Nesne koordinatları
+            width = x2 - x1  # Nesne genişliği (piksel cinsinden)
+
+            # Mesafeyi hesapla
+            if width > 0:
+                distance = (KNOWN_WIDTH * FOCAL_LENGTH) / width
+                cv2.putText(img, f"{int(distance)} cm", (x1, y1 - 10),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+
+            # Çerçeve çiz
+            cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 0), 2)
+
+    # Çıktıyı göster
+    cv2.imshow("YOLO Nesne Tespiti", img)
+
+    # 'q' tuşuna basıldığında çıkış yap
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+# Kamera kaynağını kapat
+cap.release()
+cv2.destroyAllWindows()

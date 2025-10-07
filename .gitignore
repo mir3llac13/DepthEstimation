@@ -1,0 +1,16 @@
+# Python önbellek dosyaları
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Büyük dosyalar (örnek: model ağırlıkları, veri setleri)
+*.h5
+*.pth
+*.npy
+datasets/
+models/
+
+# Diğer gereksizler
+.DS_Store
+Thumbs.db
